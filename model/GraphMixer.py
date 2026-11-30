@@ -45,8 +45,8 @@ class GraphMixer(nn.Module):
     def set_graph(self,graph:GNN_Graph):
         self.graph=graph
         self.n_node=graph.n_node
-        self.module.set_graph(graph=graph)
         self.module=GraphMixer_Module(n_last_event=self.n_last_event)
+        self.module.set_graph(graph=graph)
         self.last_state=Last_State(n_node=self.n_node)
 
     def embedding(self,
