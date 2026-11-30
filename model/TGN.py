@@ -11,7 +11,6 @@ class TGN(nn.Module):
             time_dim:int,
             latent_dim:int,
             msg_dim:int,
-            mem_dim:int,
             embed_dim:int,
             n_layer:int,
             n_neighbor:int,
@@ -25,7 +24,7 @@ class TGN(nn.Module):
         self.time_dim=time_dim
         self.latent_dim=latent_dim
         self.msg_dim=msg_dim
-        self.mem_dim=mem_dim
+        self.mem_dim=node_dim
         self.embed_dim=embed_dim
 
         self.n_layer=n_layer
@@ -39,7 +38,7 @@ class TGN(nn.Module):
 
         # memory updater
         self.memory_updater=GRUMemoryUpdater(
-            mem_dim=mem_dim,
+            mem_dim=self.mem_dim,
             edge_dim=edge_dim,
             time_dim=time_dim,
             msg_dim=msg_dim,
