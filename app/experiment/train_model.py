@@ -14,6 +14,7 @@ def main(**kwargs):
     model_name=kwargs["model_name"]
     seed=kwargs["seed"]
     lr=kwargs["lr"]
+    neural_execution=kwargs["neural_execution"]
     use_mlflow=kwargs["use_mlflow"]
     experiment_name=kwargs["experiment_name"]
     save_model=kwargs["save_model"]
@@ -125,14 +126,15 @@ def main(**kwargs):
         "seed":seed,
         "lr":lr,
         "n_node":20,
-        "batch_size":10
+        "batch_size":10,
+        "neural_execution":neural_execution
     }
     model_trainer=TRAINER_REGISTRY[model_name]
 
     if use_mlflow:
         ### set mlflow 
         MLFlowUtils.setup(experiment_name=experiment_name)
-        run_name=f"{model_name}_S{seed}_LR{lr}"
+        run_name=f"{model_name}_S{seed}_LR{lr}_NE{neural_execution}"
         with mlflow.start_run(run_name=run_name) as run:
             # log hyperparameters
             mlflow.log_params(model_config|train_config)
@@ -187,6 +189,7 @@ if __name__=="__main__":
     )
     parser.add_argument("--seed",type=int,choices=[1,2,3],default=1)
     parser.add_argument("--lr",type=float,choices=[0.0001,0.0005],default=0.0001)
+    parser.add_argument("--neural_execution",type=int,choices=[0,1],default=0)
     parser.add_argument("--use_mlflow",type=int,default=0)
     parser.add_argument("--experiment_name",type=str,default=f"TR-NE")
     parser.add_argument("--save_model",type=int,default=0)

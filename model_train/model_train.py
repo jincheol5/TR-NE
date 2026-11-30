@@ -8,7 +8,7 @@ from tqdm import tqdm
 from torch.utils.data import DataLoader
 from model import TGAT,GraphMixer
 from graph import GNN_Graph
-from utils import GraphUtils,TrainUtils,EarlyStopper,MetricUtils,MLFlowUtils
+from utils import GraphUtils,TrainUtils,EarlyStopper,MetricUtils
 
 class Model_Trainer:
     @staticmethod
@@ -64,11 +64,15 @@ class Model_Trainer:
                 ### set model.graph
                 graph_df=GraphUtils.convert_nx_graph_to_df(graph=train_graph)
                 model.set_graph(graph=GNN_Graph(graph_df=graph_df))
-                
-                ### set source info
-                source=random.randint(1,n_node) # random source node
-                model.graph.set_source_info(source=source)
+
+                ### to device
                 model.graph.to_device(device=device)
+                model.last_state.to(device=device)
+
+                ### init last_state using source
+                source=random.randint(1,n_node) # random source node
+                model.last_state.init_last_state(source=source)
+                model.graph.set_last_state(last_state=model.last_state.last_state)
 
                 ### get label_loader
                 label_loader=TrainUtils.get_label_loader(
@@ -80,20 +84,20 @@ class Model_Trainer:
                 model.train()
                 for batch_event,batch_label in zip(train_loader,label_loader):
                     ### update in_adj of batch_eventstream
-                    event_src,event_dst,event_t,event_edge=batch_event
-                    event_src=event_src.to(device)
-                    event_dst=event_dst.to(device)
+                    src,dst,event_t,edge=batch_event
+                    src=src.to(device)
+                    dst=dst.to(device)
                     event_t=event_t.to(device)
-                    event_edge=event_edge.to(device)
+                    edge=edge.to(device)
                     model.graph.update_in_adj(
-                        src=event_src,
-                        dst=event_dst,
+                        src=src,
+                        dst=dst,
                         event_t=event_t,
-                        edge=event_edge
+                        edge=edge
                     )
 
                     ### query_t
-                    query_t=event_t.max().expand(event_dst.size(0))  # [B]
+                    query_t=event_t.max().expand(dst.size(0))  # [B]
                     query_t=query_t.to(device)
 
                     ### TR Label
@@ -101,7 +105,7 @@ class Model_Trainer:
 
                     ### Forward
                     pred_logit=model(
-                        dst=event_dst,
+                        dst=dst,
                         event_t=query_t
                     ) # [B,]
 
@@ -114,6 +118,19 @@ class Model_Trainer:
                     optimizer.zero_grad()
                     loss.backward()
                     optimizer.step()
+
+                    ### detach last_state 
+                    model.last_state.last_state_detach()
+
+                    ### Neural Execution
+                    if kwargs["neural_execution"]:
+                        model.last_state.update_last_state(
+                            dst=dst,
+                            pred_logit=pred_logit,
+                            label_state=label,
+                            purpose="train"
+                        )
+                        model.graph.set_last_state(last_state=model.last_state.last_state)
 
             """
             Validate Model
@@ -214,9 +231,13 @@ class Model_Trainer:
                     graph_df=GraphUtils.convert_nx_graph_to_df(graph=val_graph)
                     model.set_graph(graph=GNN_Graph(graph_df=graph_df))
 
-                    ### set source info
-                    model.graph.set_source_info(source=source)
+                    ### to device
                     model.graph.to_device(device=device)
+                    model.last_state.to(device=device)
+
+                    ### set source info
+                    model.last_state.init_last_state(source=source)
+                    model.graph.set_last_state(last_state=model.last_state.last_state)
                     
                     ### get label_loader
                     label_loader=TrainUtils.get_label_loader(
@@ -230,20 +251,20 @@ class Model_Trainer:
                     src_label_list=[]
                     for batch_event,batch_label in zip(val_loader,label_loader):
                         ### update in_adj of batch_eventstream
-                        event_src,event_dst,event_t,event_edge=batch_event
-                        event_src=event_src.to(device)
-                        event_dst=event_dst.to(device)
+                        src,dst,event_t,edge=batch_event
+                        src=src.to(device)
+                        dst=dst.to(device)
                         event_t=event_t.to(device)
-                        event_edge=event_edge.to(device)
+                        edge=edge.to(device)
                         model.graph.update_in_adj(
-                            src=event_src,
-                            dst=event_dst,
+                            src=src,
+                            dst=dst,
                             event_t=event_t,
-                            edge=event_edge
+                            edge=edge
                         )
 
                         ### query_t
-                        query_t=event_t.max().expand(event_dst.size(0))  # [B]
+                        query_t=event_t.max().expand(dst.size(0))  # [B]
                         query_t=query_t.to(device)
 
                         ### TR Label
@@ -251,7 +272,7 @@ class Model_Trainer:
 
                         ### Forward
                         pred_logit=model(
-                            dst=event_dst,
+                            dst=dst,
                             event_t=query_t
                         ) # [B,]
 
@@ -260,6 +281,15 @@ class Model_Trainer:
                         batch_loss=criterion(pred_logit,label)
                         src_loss_list.append(batch_loss)
 
+                        ### Neural Execution
+                        if kwargs["neural_execution"]:
+                            model.last_state.update_last_state(
+                                dst=dst,
+                                pred_logit=pred_logit,
+                                purpose="test"
+                            )
+                            model.graph.set_last_state(last_state=model.last_state.last_state)
+                        
                         # Collect all samples on CPU for dataset-level metrics.
                         src_pred_logit_list.append(pred_logit.detach().cpu())
                         src_label_list.append(label.detach().cpu())
@@ -341,9 +371,13 @@ class Model_Trainer:
                     graph_df=GraphUtils.convert_nx_graph_to_df(graph=test_graph)
                     model.set_graph(graph=GNN_Graph(graph_df=graph_df))
 
-                    ### set source info
-                    model.graph.set_source_info(source=source)
+                    ### to device
                     model.graph.to_device(device=device)
+                    model.last_state.to(device=device)
+
+                    ### set source info
+                    model.last_state.init_last_state(source=source)
+                    model.graph.set_last_state(last_state=model.last_state.last_state)
                     
                     ### get label_loader
                     label_loader=TrainUtils.get_label_loader(
@@ -356,20 +390,20 @@ class Model_Trainer:
                     src_label_list=[]
                     for batch_event,batch_label in zip(test_loader,label_loader):
                         ### update in_adj of batch_eventstream
-                        event_src,event_dst,event_t,event_edge=batch_event
-                        event_src=event_src.to(device)
-                        event_dst=event_dst.to(device)
+                        src,dst,event_t,edge=batch_event
+                        src=src.to(device)
+                        dst=dst.to(device)
                         event_t=event_t.to(device)
-                        event_edge=event_edge.to(device)
+                        edge=edge.to(device)
                         model.graph.update_in_adj(
-                            src=event_src,
-                            dst=event_dst,
+                            src=src,
+                            dst=dst,
                             event_t=event_t,
-                            edge=event_edge
+                            edge=edge
                         )
 
                         ### query_t
-                        query_t=event_t.max().expand(event_dst.size(0))  # [B]
+                        query_t=event_t.max().expand(dst.size(0))  # [B]
                         query_t=query_t.to(device)
 
                         ### TR Label
@@ -377,9 +411,18 @@ class Model_Trainer:
 
                         ### Forward
                         pred_logit=model(
-                            dst=event_dst,
+                            dst=dst,
                             event_t=query_t
                         ) # [B,]
+
+                        ### Neural Execution
+                        if kwargs["neural_execution"]:
+                            model.last_state.update_last_state(
+                                dst=dst,
+                                pred_logit=pred_logit,
+                                purpose="test"
+                            )
+                            model.graph.set_last_state(last_state=model.last_state.last_state)
 
                         # Collect all samples on CPU for dataset-level metrics.
                         src_pred_logit_list.append(pred_logit.detach().cpu())

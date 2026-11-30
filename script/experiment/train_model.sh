@@ -1,7 +1,6 @@
 #!/bin/bash
 
-# MODELS=("TGAT" "TGN" "TR-NE")
-MODELS=("GraphMixer")
+MODELS=("TGAT" "TGN" "GraphMixer")
 SEEDS=(1 2 3)
 LRS=(0.0001 0.0005)
 
@@ -14,6 +13,7 @@ for MODEL in "${MODELS[@]}"; do
                 --model_name "$MODEL" \
                 --seed "$SEED" \
                 --lr "$LR" \
+                --neural_execution 0 \
                 --use_mlflow 1 \
                 --experiment_name TR-NE \
                 --save_model 1

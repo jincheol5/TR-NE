@@ -9,30 +9,17 @@ class Last_State(nn.Module):
         """
         super().__init__()
         self.n_node=n_node
-        self.register_buffer(
-            "last_state",
-            torch.zeros(self.n_node+1),
-        )
-        self.init_last_state()
-
-    def init_last_state(self,source:int|None=None):
-        """
-        initialize last_state, which should be called at the start of each epoch
-        """
-        self.last_state.data.zero_()
-        if source is not None:
-            self.last_state[source]=1.0
+        self.register_buffer("last_state",torch.zeros(self.n_node+1)) # [N+1,]
 
     def last_state_detach(self):
         self.last_state.detach_()
 
-    def get_last_state(self,
-            node:torch.Tensor|None=None
-        ):
-        if node is None:
-            return self.last_state
-        else:
-            return self.last_state[node]
+    def init_last_state(self,source:int):
+        """
+        initialize last_state, which should be called at the start of each epoch
+        """
+        self.last_state.zero_()
+        self.last_state[source]=1.0
 
     def update_last_state(self,
             dst:torch.Tensor,

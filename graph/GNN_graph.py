@@ -1,15 +1,14 @@
 import pandas as pd
 import numpy as np
 import torch
+from .temporal_graph import TemporalGraph
 
-class GNN_Graph:
+class GNN_Graph(TemporalGraph):
     """
-    Directed Temporal Graph
+    Undirected Temporal Graph
     """
     def __init__(self,graph_df:pd.DataFrame):
-        # set graph info
-        self.n_node=int(max(graph_df["u"].max(),graph_df["i"].max()))
-        self.n_event=len(graph_df)
+        super().__init__(graph_df=graph_df)
 
         # set node, edge feature
         self.set_node_ft()
@@ -22,91 +21,39 @@ class GNN_Graph:
         self.node_ft=self.node_ft.to(device)
         self.edge_ft=self.edge_ft.to(device)
 
-    def set_node_ft(self,
-            node_ft:np.ndarray=None,
-            node_dim:int=171
-        ):
-        """
-        Input:
-            node_ft_np: 
-                np.ndarray of shape (n_node+1, node_dim) 또는 None.
-                0번째 행은 padding node feature (zero vector).
-            node_dim: int
-
-        """
-        if node_ft is None:
-            self.node_dim=node_dim
-            self.node_ft=torch.zeros((self.n_node+1,node_dim),dtype=torch.float32)
-        else:
-            self.node_ft=torch.as_tensor(node_ft,dtype=torch.float32)
-        self.has_source_info=False
+    def set_node_ft(self,node_dim:int=171):
+        self.node_dim=node_dim
+        self.node_ft=torch.zeros((self.n_node+1,node_dim),dtype=torch.float32)
         self.has_last_state=False
 
-    def set_source_info(self,source:int):
-        """
-        [N+1,1] source_info tensor 생성 후 기존 node_ft에 concat.
-        이미 source_info를 가지고 있다면, 기존 source_info 제거 후 새로운 source_info concat.
-        """
-        source_info=self.node_ft.new_zeros((self.n_node+1,1))
-        source_info[source,0]=1
-        node_ft=self.node_ft[:,1:] if self.has_source_info else self.node_ft
-        self.node_ft=torch.cat((source_info,node_ft),dim=1)
-        self.node_dim=self.node_ft.size(1)
-        self.has_source_info=True
+    def set_edge_ft(self,edge_dim:int=172):
+        self.edge_dim=edge_dim
+        self.edge_ft=torch.zeros((self.n_event+1,edge_dim),dtype=torch.float32)
 
     def set_last_state(self,last_state:torch.Tensor):
         """
-        Input: [N+1,]
+        기존 node_ft에 last_state를 concat.
+
+        Input: 
+            last_state: [N+1,]
+        
         """
-        last_state=last_state.unsqueeze(-1) # [N+1,1]
+        last_state=last_state.unsqueeze(-1) # [N+1,] -> [N+1,1]
         node_ft=self.node_ft[:,1:] if self.has_last_state else self.node_ft
         self.node_ft=torch.cat((last_state,node_ft),dim=1)
-        self.node_dim=self.node_ft.size(1)
+        self.node_dim=self.node_ft.size(1) # 171 -> 172
         self.has_last_state=True
 
-    def set_edge_ft(self,
-            edge_ft:np.ndarray=None,
-            edge_dim:int=172
-        ):
+    def update_last_state(self,last_state:torch.Tensor):
         """
-        Input:
-            edge_ft_np: 
-                np.ndarray of shape (n_edge+1, edge_dim)
-                0번째 행은 padding edge의 feature(보통 zero vector).
-                None이면 one feature 생성.
-            edge_dim: int
+        기존 node_ft에 concat 되어있는 last_state를 update
+
+        Input: 
+            last_state: [N+1,]
         """
-        if edge_ft is None:
-            self.edge_dim=edge_dim
-            self.edge_ft=torch.zeros((self.n_event+1,edge_dim),dtype=torch.float32)
-        else:
-            self.edge_ft=torch.as_tensor(edge_ft,dtype=torch.float32)
-
-    def set_in_adj(self):
-        # set/initialize incoming adj for GNN
-        self.in_adj=[[] for _ in range(self.n_node+1)]
-        self.in_adj_t=[[] for _ in range(self.n_node+1)]
-        self.in_adj_edge=[[] for _ in range(self.n_node+1)]
-
-    def update_in_adj(self,
-            src:torch.Tensor,
-            dst:torch.Tensor,
-            event_t:torch.Tensor,
-            edge:torch.Tensor
-        ):
-        src_list=src.cpu().tolist()
-        dst_list=dst.cpu().tolist()
-        event_t_list=event_t.cpu().tolist()
-        edge_list=edge.cpu().tolist()
-        for src,dst,t,edge_id in zip(src_list,dst_list,event_t_list,edge_list):
-            self.in_adj[dst].append(src)
-            self.in_adj_edge[dst].append(edge_id)
-            self.in_adj_t[dst].append(t)
-
-            # 양방향 저장
-            self.in_adj[src].append(dst)
-            self.in_adj_edge[src].append(edge_id)
-            self.in_adj_t[src].append(t)
+        last_state=last_state.unsqueeze(-1) # [N+1,] -> [N+1,1]
+        node_ft=self.node_ft[:,1:] 
+        self.node_ft=torch.cat((last_state,node_ft),dim=1)
 
     def get_temporal_neighbor(self,
             tar:torch.Tensor,

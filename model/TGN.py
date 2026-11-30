@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 from typing_extensions import Literal
 from graph import GNN_Graph
-from module import TimeEncoder,Memory,GraphAttnEmbedding,GRUMemoryUpdater,MLP
+from module import MLP,TimeEncoder,Memory,GRUMemoryUpdater,TGNEmbedding,Last_State
 
 class TGN(nn.Module):
     def __init__(self,
@@ -49,18 +49,16 @@ class TGN(nn.Module):
         )
 
         # encoder
-        self.encoder=GraphAttnEmbedding(
+        self.encoder=TGNEmbedding(
             node_dim=node_dim,
             edge_dim=edge_dim,
-            time_dim=time_dim,
-            mem_dim=mem_dim,
             latent_dim=latent_dim,
             embed_dim=embed_dim,
-            n_layer=n_layer,
-            n_neighbor=n_neighbor,
-            n_head=n_head,
+            time_dim=time_dim,
             time_encoder=self.time_encoder,
-            use_memory=True
+            n_neighbor=n_neighbor,
+            n_layer=n_layer,
+            n_head=n_head
         )
 
         # decoder
@@ -73,14 +71,13 @@ class TGN(nn.Module):
     def set_graph(self,graph:GNN_Graph):
         self.graph=graph
         self.n_node=graph.n_node
-        self.memory=Memory(
-            n_node=self.n_node,
-            mem_dim=self.mem_dim,
-            edge_dim=self.edge_dim,
-            time_dim=self.time_dim
-        )
         self.encoder.set_graph(graph=graph)
         self.memory_updater.set_graph(graph=graph)
+        self.memory=Memory(
+            n_node=self.n_node,
+            mem_dim=self.mem_dim
+        )
+        self.last_state=Last_State(n_node=self.n_node)
 
     def update_memory(self,
             src:torch.Tensor,
@@ -111,34 +108,24 @@ class TGN(nn.Module):
             msg_t=aggr_event_t,
             mem_vec=self.memory.mem_vec
         )
-        self.memory.update_memory_state(
-            node=updated_result["node"],
-            mem_vec=updated_result["mem_vec"],
-            mem_t=updated_result["mem_t"]
-        )
-
-    def embedding(self,
-            tar:torch.Tensor,
-            tar_t:torch.Tensor
-        ):
-        embedded_tar_vec=self.encoder.compute_embedding(
-            tar=tar,
-            tar_t=tar_t,
-            mem_vec=self.memory.mem_vec,
-            n_layer=self.n_layer
-        )
-        return embedded_tar_vec
+        node=updated_result["node"]
+        mem_vec=updated_result["mem_vec"]
+        mem_t=updated_result["mem_t"]
+        self.memory.mem_vec[node]=mem_vec
+        self.memory.mem_t[node]=mem_t
 
     def forward(self,
             dst:torch.Tensor,
             event_t:torch.Tensor
         ):
         ### embedding
-        embedded_vec=self.embedding(
+        embedded_tar_vec=self.encoder.embedding(
             tar=dst,
-            tar_t=event_t
+            tar_t=event_t,
+            mem_vec=self.memory.mem_vec,
+            n_layer=self.n_layer
         )
 
         ### decode 
-        pred_logit=self.decoder(embedded_vec) # [B,1]
+        pred_logit=self.decoder(embedded_tar_vec) # [B,1]
         return pred_logit.squeeze(-1) # [B,]

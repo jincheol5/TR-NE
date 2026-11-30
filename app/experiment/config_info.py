@@ -1,5 +1,5 @@
-from model import TGAT,TGN,GraphMixer,TR_NE
-from model_train import Model_Trainer,TGN_Trainer,TR_NE_Trainer
+from model import TGAT,TGN,GraphMixer
+from model_train import Model_Trainer,TGN_Trainer
 
 """
 << 공통 하이퍼 파라미터 >>
@@ -31,40 +31,22 @@ TGN
 - aggr_fn: last
 - memory_updater: GRU
 
-CAW-N
-- n_walk: 32
-- walk_len: 2
-
 GraphMixer 
 - n_last_event: 50
 - node_ft는 one-hot vec로 처리한다.
 
-DyGFormer
-- max_history_len: 64
-- patch_size: 2
-- co_dim: 50
-- common_dim: 50
-
-TPNet
-- walk_len: 3
-- time_decay_coef: 0.0000001 (1e^-7)
-- n_last_event: 20
-- mlp_mixer_n_layer: 2
-- random_ft_dim: 128
 """
 
 MODEL_REGISTRY={
     "TGAT":TGAT,
     "TGN":TGN,
-    "GraphMixer":GraphMixer,
-    "TR-NE":TR_NE
+    "GraphMixer":GraphMixer
 }
 
 TRAINER_REGISTRY={
     "TGAT":Model_Trainer,
     "TGN":TGN_Trainer,
-    "GraphMixer":Model_Trainer,
-    "TR-NE":TR_NE_Trainer
+    "GraphMixer":Model_Trainer
 }
 
 COMMON_MODEL_CONFIG={
@@ -80,35 +62,11 @@ SPECIFIC_MODEL_CONFIG={
     "TGAT":{},
     "TGN":{
         "msg_dim":100,
-        "mem_dim":172,
         "aggr_fn":"last",
         "msg_fn":"mlp"
-    },
-    "CAW-N":{
-        "n_walk":32,
-        "walk_len":2
     },
     "GraphMixer":{
         "n_last_event": 50,
-    },
-    "DyGFormer":{
-        "co_dim":50,
-        "common_dim":50,
-        "max_history_len":64,
-        "patch_size":2
-    },
-    "TPNet":{
-        "random_ft_dim":128,
-        "walk_len":3,
-        "time_decay_coef":1e-7,
-        "n_last_event":20,
-        "mlp_mixer_n_layer":2
-    },
-    "TR-NE":{
-        "msg_dim":100,
-        "mem_dim":172,
-        "aggr_fn":"last",
-        "msg_fn":"mlp"
     }
 }
 
@@ -123,39 +81,13 @@ MODEL_PARAM={
         "node_dim","edge_dim","time_dim",
         "latent_dim","embed_dim",
         "n_layer","n_neighbor","n_head",
-        "msg_dim","mem_dim",
+        "msg_dim",
         "aggr_fn","msg_fn"
-    ),
-    "CAW-N":(
-        "node_dim","edge_dim","time_dim",
-        "latent_dim","embed_dim",
-        "n_head",
-        "n_walk","walk_len"
     ),
     "GraphMixer":(
         "node_dim","edge_dim","time_dim",
         "latent_dim","embed_dim", 
         "n_last_event"
-    ),
-    "DyGFormer":(
-        "node_dim","edge_dim","time_dim",
-        "latent_dim","embed_dim", 
-        "n_layer","n_head",
-        "co_dim","common_dim",
-        "max_history_len","patch_size"
-    ),
-    "TPNet":(
-        "node_dim","edge_dim","time_dim",
-        "latent_dim","embed_dim", 
-        "random_ft_dim",
-        "walk_len","time_decay_coef","n_last_event","mlp_mixer_n_layer"
-    ),
-    "TR-NE":(
-        "node_dim","edge_dim","time_dim",
-        "latent_dim","embed_dim",
-        "n_layer","n_neighbor","n_head",
-        "msg_dim","mem_dim",
-        "aggr_fn","msg_fn"
     )
 }
 

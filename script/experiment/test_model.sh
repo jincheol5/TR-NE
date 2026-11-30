@@ -1,7 +1,6 @@
 #!/bin/bash
 
-# MODELS=("TGAT" "TGN" "TR-NE")
-MODELS=("GraphMixer")
+MODELS=("TGAT" "TGN" "GraphMixer")
 SEEDS=(1 2 3)
 LRS=(0.0001 0.0005)
 
@@ -23,6 +22,7 @@ for MODEL in "${MODELS[@]}"; do
                     --lr "$LR" \
                     --n_node "$N_NODE" \
                     --batch_size "$BATCH_SIZE" \
+                    --neural_execution 0 \
                     --experiment_name TR-NE \
                     --save_metric 1
             done

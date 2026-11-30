@@ -16,6 +16,7 @@ def main(**kwargs):
     lr=kwargs["lr"]
     n_node=kwargs["n_node"]
     batch_size=kwargs["batch_size"]
+    neural_execution=kwargs["neural_execution"]
     experiment_name=kwargs["experiment_name"]
     save_metric=kwargs["save_metric"]
 
@@ -75,7 +76,8 @@ def main(**kwargs):
         experiment_name=experiment_name,
         model_name=model_name,
         seed=seed,
-        lr=lr
+        lr=lr,
+        neural_execution=neural_execution
     )
     run_id=run_ids[0] # 가장 최근 run_id
     model=MLFlowUtils.load_model(run_id=run_id,artifact_name=model_name)
@@ -126,6 +128,7 @@ if __name__=="__main__":
     parser.add_argument("--seed",type=int,choices=[1,2,3],default=1)
     parser.add_argument("--lr",type=float,choices=[0.0001,0.0005],default=0.0001)
     parser.add_argument("--n_node",type=int,choices=[20,50,100,500,1000],default=20)
+    parser.add_argument("--neural_execution",type=int,choices=[0,1],default=0)
     parser.add_argument("--batch_size",type=int,choices=[10,20,30,100,200],default=10)
     parser.add_argument("--experiment_name",type=str,default=f"TR-NE")
     parser.add_argument("--save_metric",type=int,default=0)

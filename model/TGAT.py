@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 from graph import GNN_Graph
-from module import TimeEncoder,GraphAttnEmbedding,MLP
+from module import MLP,TimeEncoder,TGATEmbedding,Last_State
 
 class TGAT(nn.Module):
     def __init__(self,
@@ -17,7 +17,6 @@ class TGAT(nn.Module):
         super().__init__()
         self.node_dim=node_dim
         self.edge_dim=edge_dim
-        self.time_dim=time_dim
         self.latent_dim=latent_dim
         self.embed_dim=embed_dim
         self.n_layer=n_layer
@@ -25,20 +24,20 @@ class TGAT(nn.Module):
         self.n_head=n_head
 
         # time encoder
+        self.time_dim=time_dim
         self.time_encoder=TimeEncoder(time_dim=time_dim)
 
         # encoder
-        self.encoder=GraphAttnEmbedding(
+        self.encoder=TGATEmbedding(
             node_dim=node_dim,
             edge_dim=edge_dim,
-            time_dim=time_dim,
             latent_dim=latent_dim,
             embed_dim=embed_dim,
-            n_layer=n_layer,
-            n_neighbor=n_neighbor,
-            n_head=n_head,
+            time_dim=time_dim,
             time_encoder=self.time_encoder,
-            use_memory=False
+            n_neighbor=n_neighbor,
+            n_layer=n_layer,
+            n_head=n_head
         )
 
         # decoder
@@ -52,28 +51,19 @@ class TGAT(nn.Module):
         self.graph=graph
         self.n_node=graph.n_node
         self.encoder.set_graph(graph=graph)
-
-    def embedding(self,
-            tar:torch.Tensor,
-            tar_t:torch.Tensor
-        ):
-        embedded_tar_vec=self.encoder.compute_embedding(
-            tar=tar,
-            tar_t=tar_t,
-            n_layer=self.n_layer
-        )
-        return embedded_tar_vec
+        self.last_state=Last_State(n_node=self.n_node)
 
     def forward(self,
             dst:torch.Tensor,
             event_t:torch.Tensor
         ):
         ### embedding
-        embedded_vec=self.embedding(
+        embedded_tar_vec=self.encoder.embedding(
             tar=dst,
-            tar_t=event_t
+            tar_t=event_t,
+            n_layer=self.n_layer
         )
 
         ### decode 
-        pred_logit=self.decoder(embedded_vec) # [B,1]
+        pred_logit=self.decoder(embedded_tar_vec) # [B,1]
         return pred_logit.squeeze(-1) # [B,]

@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 from graph import GNN_Graph
-from module import TimeEncoder,MLP,GraphMixer_MLPMixerBlock,GraphMixer_Module
+from module import MLP,TimeEncoder,GraphMixer_MLPMixerBlock,GraphMixer_Module,Last_State
 
 class GraphMixer(nn.Module):
     def __init__(self,
@@ -45,8 +45,9 @@ class GraphMixer(nn.Module):
     def set_graph(self,graph:GNN_Graph):
         self.graph=graph
         self.n_node=graph.n_node
-        self.module=GraphMixer_Module(n_last_event=self.n_last_event)
         self.module.set_graph(graph=graph)
+        self.module=GraphMixer_Module(n_last_event=self.n_last_event)
+        self.last_state=Last_State(n_node=self.n_node)
 
     def embedding(self,
             tar:torch.Tensor,

@@ -50,7 +50,8 @@ class MLFlowUtils:
             experiment_name:str,
             model_name:str,
             seed:int,
-            lr:float
+            lr:float,
+            neural_execution:int
         ):
         """
         최신 Run ID부터 정렬된 상태로 반환
@@ -61,7 +62,8 @@ class MLFlowUtils:
             filter_string=(
                 f"params.model_name = '{model_name}' AND "
                 f"params.seed = '{seed}' AND "
-                f"params.lr = '{lr}'"
+                f"params.lr = '{lr}' AND "
+                f"params.neural_execution = '{neural_execution}'"
             ),
             order_by=["start_time DESC"],
             output_format="pandas"
