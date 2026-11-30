@@ -3,14 +3,14 @@ from model_train import Model_Trainer,TGN_Trainer
 
 """
 << 공통 하이퍼 파라미터 >>
-node_dim: 172
+node_dim: 171
 edge_dim: 172
 time_dim: 100
 latent_dim: 172
 embed_dim: 172
 
 << 공통 모델 관련 파라미터 >>
-n_layer: 2
+n_layer: 1
 n_head: 2
 n_neighbor: 10
 
@@ -25,7 +25,7 @@ TGAT
 - neighbor_sampling: last
 
 TGN
-- mem_dim: 172
+- mem_dim: 171 (=node_dim)
 - msg_dim: 100
 - msg_fn: mlp
 - aggr_fn: last
