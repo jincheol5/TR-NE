@@ -87,12 +87,16 @@ def main(**kwargs):
     """
     model_trainer=TRAINER_REGISTRY[model_name]
     ### test model
+    test_config={
+        "neural_execution":neural_execution
+    }
     test_result=model_trainer.test(
         model=model,
         test_graph_list=test_graph_list,
         test_loader_list=test_loader_list,
         test_TR_label_list=test_TR_label_list,
-        test_sources=test_sources
+        test_sources=test_sources,
+        **test_config
     )
     print(f"Evaluation Result:")
     print(f"model: {model_name}")
