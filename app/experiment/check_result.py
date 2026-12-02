@@ -17,7 +17,8 @@ METRICS = (
     "test_neg_recall",
     "test_balanced_acc",
 )
-RUN_PARAMS = ["params.model_name", "params.seed", "params.lr"]
+CONFIG_COLUMNS = ["model_name", "seed", "lr", "neural_execution"]
+RUN_PARAMS = [f"params.{name}" for name in CONFIG_COLUMNS]
 TRACKING_DB = Path("../data/TR-NE/tracking/experiments.db")
 
 
@@ -36,12 +37,13 @@ def main(experiment_name: str) -> None:
         order_by=["start_time DESC"],
     )
     if not set(RUN_PARAMS).issubset(runs.columns):
-        raise SystemExit("No training runs with model_name, seed, and lr were found.")
+        raise SystemExit(f"No training runs with {', '.join(CONFIG_COLUMNS)} were found.")
 
     # test_model.py writes to the latest training run for each configuration.
     runs = runs.dropna(subset=RUN_PARAMS).drop_duplicates(subset=RUN_PARAMS)
     rows = []
-    for run_id, model in runs[["run_id", "params.model_name"]].itertuples(index=False, name=None):
+    for run_id, *config_values in runs[["run_id", *RUN_PARAMS]].itertuples(index=False, name=None):
+        config = dict(zip(CONFIG_COLUMNS, config_values))
         histories = {
             metric: sorted(
                 client.get_metric_history(run_id, metric),
@@ -65,7 +67,7 @@ def main(experiment_name: str) -> None:
 
         for index, n_node in enumerate(N_NODES):
             rows.append({
-                "model": model,
+                **config,
                 "n_node": n_node,
                 **{metric: histories[metric][index].value for metric in METRICS},
             })
@@ -75,15 +77,27 @@ def main(experiment_name: str) -> None:
 
     summary = (
         pd.DataFrame(rows)
-        .groupby(["model", "n_node"])[list(METRICS)]
+        .groupby(["model_name", "neural_execution", "n_node"])[list(METRICS)]
         .agg(["mean", "std"])
     )
-    print(summary.to_string(float_format=lambda value: f"{value:.4f}"))
+    for (neural_execution, model_name), group in summary.groupby(
+        level=["neural_execution", "model_name"], sort=True
+    ):
+        print(f"model_name={model_name}, neural_execution={neural_execution}")
+        print(
+            group.droplevel(["model_name", "neural_execution"]).to_string(
+                float_format=lambda value: f"{value:.4f}"
+            )
+        )
+        print()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Summarize test metrics by model and node count across seeds and learning rates."
+        description=(
+            "Summarize test metrics across seeds and learning rates "
+            "by model, neural execution, and node count."
+        )
     )
     parser.add_argument("--experiment_name", default="TR-NE")
     main(experiment_name=parser.parse_args().experiment_name)
