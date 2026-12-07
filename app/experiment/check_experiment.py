@@ -13,13 +13,14 @@ def main(**kwargs):
     ### unpack kwargs
     app_num=kwargs["app_num"]
     experiment_name=kwargs["experiment_name"]
-
     model_name=kwargs["model_name"]
     seed=kwargs["seed"]
     lr=kwargs["lr"]
     neural_execution=kwargs["neural_execution"]
-    
 
+    ### set mlflow db
+    MLFlowUtils.set_db()
+    
     match app_num:
         case 1:
             """
