@@ -30,32 +30,42 @@ def local_artifact_path(location: str, expected_suffix: tuple[str, ...]) -> Path
     return path
 
 
-def purge_model_artifacts(tracking_db: Path, experiment_id: str, run_ids: set[str]) -> None:
+def purge_model_artifacts(
+    tracking_db: Path, experiment_id: str, run_ids: set[str], purge_records: bool = False
+) -> None:
     with closing(sqlite3.connect(f"{tracking_db.resolve().as_uri()}?mode=ro", uri=True)) as db:
         models = db.execute(
             """
-            SELECT model_id, source_run_id, artifact_location
-            FROM logged_models
-            WHERE experiment_id = ? AND name = 'CTAN' AND lifecycle_stage = 'deleted'
+            SELECT m.model_id, m.source_run_id, m.artifact_location, r.run_uuid IS NULL
+            FROM logged_models AS m
+            LEFT JOIN runs AS r ON r.run_uuid = m.source_run_id
+            WHERE m.experiment_id = ? AND m.name = 'CTAN'
+              AND m.lifecycle_stage = 'deleted' AND m.source_run_id IS NOT NULL
             """,
             (experiment_id,),
         ).fetchall()
 
     paths = []
-    for model_id, source_run_id, location in models:
-        if source_run_id not in run_ids:
+    for model_id, source_run_id, location, source_run_missing in models:
+        if source_run_id not in run_ids and not (purge_records and source_run_missing):
             continue
         if not re.fullmatch(r"m-[0-9a-f]{32}", model_id):
             raise SystemExit(f"Unexpected model ID: {model_id}")
         path = local_artifact_path(location, ("models", model_id, "artifacts"))
         paths.append((model_id, path))
 
+    store = _get_store(mlflow.get_tracking_uri()) if purge_records else None
     removed = 0
     for model_id, path in paths:
         if path.exists():
             shutil.rmtree(path)
             print(f"Removed artifacts for {model_id}: {path}")
             removed += 1
+        if purge_records and path.parent.is_dir() and not any(path.parent.iterdir()):
+            path.parent.rmdir()
+        if store is not None:
+            store._hard_delete_logged_model(model_id)
+            print(f"Permanently deleted model {model_id}.")
     print(f"Removed {removed} model artifact directories.")
 
 
@@ -95,6 +105,8 @@ def main(
     run_ids = [run.info.run_id for run in runs]
     if not run_ids:
         print(f"No deleted CTAN runs found in {experiment_name}.")
+        if purge_runs:
+            purge_model_artifacts(tracking_db, experiment.experiment_id, set(), purge_records=True)
         return
 
     run_artifacts = []
@@ -122,7 +134,9 @@ def main(
         print(f"No CTAN models found for deleted runs in {experiment_name}.")
 
     if purge_artifacts or purge_runs:
-        purge_model_artifacts(tracking_db, experiment.experiment_id, set(run_ids))
+        purge_model_artifacts(
+            tracking_db, experiment.experiment_id, set(run_ids), purge_records=purge_runs
+        )
     if purge_runs:
         purge_deleted_runs(run_artifacts)
 
@@ -138,7 +152,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--purge-runs",
         action="store_true",
-        help="Permanently remove deleted CTAN runs and their local model and run artifacts.",
+        help="Permanently remove deleted CTAN runs, their models, and local artifacts.",
     )
     args = parser.parse_args()
     main(args.experiment_name, purge_artifacts=args.purge_artifacts, purge_runs=args.purge_runs)
