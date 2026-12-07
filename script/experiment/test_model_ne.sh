@@ -1,6 +1,7 @@
 #!/bin/bash
 
-MODELS=("TGAT" "TGN" "GraphMixer")
+# MODELS=("TGAT" "TGN" "GraphMixer" "CTAN")
+MODELS=("CTAN")
 SEEDS=(1 2 3)
 LRS=(0.0001 0.0005)
 

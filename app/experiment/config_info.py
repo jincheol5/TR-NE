@@ -1,5 +1,5 @@
-from model import TGAT,TGN,GraphMixer
-from model_train import Model_Trainer,TGN_Trainer
+from model import TGAT,TGN,GraphMixer,CTAN
+from model_train import Model_Trainer,TGN_Trainer,CTAN_Trainer
 
 """
 << 공통 하이퍼 파라미터 >>
@@ -35,18 +35,24 @@ GraphMixer
 - n_last_event: 50
 - node_ft는 one-hot vec로 처리한다.
 
+CTAN
+- gamma
+-epsilon
+
 """
 
 MODEL_REGISTRY={
     "TGAT":TGAT,
     "TGN":TGN,
-    "GraphMixer":GraphMixer
+    "GraphMixer":GraphMixer,
+    "CTAN":CTAN
 }
 
 TRAINER_REGISTRY={
     "TGAT":Model_Trainer,
     "TGN":TGN_Trainer,
-    "GraphMixer":Model_Trainer
+    "GraphMixer":Model_Trainer,
+    "CTAN":CTAN_Trainer
 }
 
 COMMON_MODEL_CONFIG={
@@ -66,8 +72,9 @@ SPECIFIC_MODEL_CONFIG={
         "msg_fn":"mlp"
     },
     "GraphMixer":{
-        "n_last_event": 50,
-    }
+        "n_last_event":50,
+    },
+    "CTAN":{}
 }
 
 # 모델 생성자별 허용 파라미터
@@ -88,7 +95,11 @@ MODEL_PARAM={
         "node_dim","edge_dim","time_dim",
         "latent_dim","embed_dim", 
         "n_last_event"
-    )
+    ),
+    "CTAN":(
+        "node_dim","edge_dim","time_dim","latent_dim",
+        "n_layer","n_neighbor","n_head"
+    ),
 }
 
 TRAIN_CONFIG={

@@ -124,11 +124,7 @@ if __name__=="__main__":
     Execute app
     """
     parser=argparse.ArgumentParser()
-    parser.add_argument("--model_name",
-        type=str,
-        choices=list(MODEL_REGISTRY),
-        default=f"TGAT"
-    )
+    parser.add_argument("--model_name",type=str,choices=list(MODEL_REGISTRY),default=f"TGAT")
     parser.add_argument("--seed",type=int,choices=[1,2,3],default=1)
     parser.add_argument("--lr",type=float,choices=[0.0001,0.0005],default=0.0001)
     parser.add_argument("--n_node",type=int,choices=[20,50,100,500,1000],default=20)
