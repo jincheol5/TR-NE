@@ -375,6 +375,9 @@ class CTAN_Trainer:
             device=torch.device("cpu")
         model=model.to(device)
         model.eval()
+        for name, tensor in model.state_dict().items():
+            if not torch.isfinite(tensor).all().item():
+                raise ValueError(f"CTAN checkpoint contains NaN or Inf in {name!r}")
 
         """
         Test model
@@ -385,8 +388,8 @@ class CTAN_Trainer:
         neg_recall_list=[]
         balanced_acc_list=[]
         with torch.no_grad():
-            for test_graph,test_loader,test_TR_label,sources in tqdm(
-                    zip(test_graph_list,test_loader_list,test_TR_label_list,test_sources),
+            for graph_index, (test_graph, test_loader, test_TR_label, sources) in tqdm(
+                    enumerate(zip(test_graph_list,test_loader_list,test_TR_label_list,test_sources)),
                     total=len(test_graph_list),
                     desc=f"Test..."
                 ):
@@ -415,7 +418,7 @@ class CTAN_Trainer:
 
                     src_pred_logit_list=[]
                     src_label_list=[]
-                    for batch_event,batch_label in zip(test_loader,label_loader):
+                    for batch_index, (batch_event, batch_label) in enumerate(zip(test_loader, label_loader)):
                         ### update in_adj of batch_eventstream
                         src,dst,event_t,edge=batch_event
                         src=src.to(device)
@@ -439,6 +442,17 @@ class CTAN_Trainer:
                         final_state=propagated_result["final_state"]
                         dst_state=propagated_result["dst_state"]
     
+                        pred_logit=model(dst_state=dst_state)
+                        finite_state = torch.isfinite(final_state).all()
+                        finite_logit = torch.isfinite(pred_logit).all()
+                        if not (finite_state & finite_logit).item():
+                            stage = "propagated state" if not finite_state.item() else "decoder logits"
+                            raise ValueError(
+                                f"CTAN produced NaN or Inf in {stage} "
+                                f"(graph_index={graph_index}, source={source}, "
+                                f"batch_index={batch_index}, device={device})"
+                            )
+
                         ### Update Memory
                         model.update_memory(
                             src=src,
@@ -447,10 +461,7 @@ class CTAN_Trainer:
                             propagated_node=propagated_node,
                             final_state=final_state
                         )
-    
-                        ### Forward
-                        pred_logit=model(dst_state=dst_state) # [B,]
-                        
+
                         ### Neural Execution
                         if kwargs["neural_execution"]:
                             model.last_state.update_last_state(

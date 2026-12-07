@@ -2,6 +2,7 @@ import os
 import mlflow
 import torch.nn as nn
 from pathlib import Path
+from mlflow import MlflowClient
 
 BASE_PATH=os.path.join("..","data","TR-NE") # 상대 경로
 os.makedirs(BASE_PATH,exist_ok=True)
@@ -66,9 +67,35 @@ class MLFlowUtils:
                 f"params.neural_execution = '{neural_execution}'"
             ),
             order_by=["start_time DESC"],
-            output_format="pandas"
-        ) # runs -> pd.DataFrame
-        return runs["run_id"].tolist()
+            output_format="list",
+        ) 
+        return [run.info.run_id for run in runs]
+
+    @staticmethod
+    def search_model_ids(
+            experiment_name:str,
+            run_id:str|None=None
+        ):
+        """
+        해당 experiment의 model_ids 반환.
+        run_id 주어질 경우 해당 run의 model_ids 반환.
+        """
+        experiment=mlflow.get_experiment_by_name(experiment_name)
+        models=mlflow.search_logged_models(
+            experiment_ids=[experiment.experiment_id],
+            filter_string=f"name = 'CTAN'",
+            output_format="list",
+        )
+
+        model_ids=[]
+        if run_id is not None:
+            for model in models:
+                if model.source_run_id==run_id:
+                    model_ids.append(model.model_id)
+        else:
+            for model in models:
+                model_ids.append(model.model_id)
+        return model_ids
 
     @staticmethod
     def save_model(
@@ -94,7 +121,31 @@ class MLFlowUtils:
         """
         load model using run_id & artifact_name
         """
-        model=mlflow.pytorch.load_model(
-            model_uri=f"runs:/{run_id}/{artifact_name}"
-        )
+        model=mlflow.pytorch.load_model(model_uri=f"runs:/{run_id}/{artifact_name}")
         return model
+
+    @staticmethod
+    def remove_run(run_ids:list[str]):
+        """
+        MLFlow로 저장된 runs 삭제.
+        run_ids 검색 후 삭제.
+        """
+        tracking_path=os.path.join(BASE_PATH,"tracking")
+        tracking_db_path=f"sqlite:///{tracking_path}/experiments.db"
+        mlflow.set_tracking_uri(tracking_db_path)
+        for run_id in run_ids:
+            mlflow.delete_run(run_id)
+        print(f"Finish to delete runs!")
+
+    @staticmethod
+    def remove_model(model_ids:list[str]):
+        """
+        MLFlow로 저장된 모델들 삭제.
+        model_ids 검색 후 삭제.
+        """
+        tracking_path=os.path.join(BASE_PATH,"tracking")
+        tracking_db_path=f"sqlite:///{tracking_path}/experiments.db" 
+        client=MlflowClient(tracking_uri=tracking_db_path)
+        for model_id in model_ids:
+            client.delete_logged_model(model_id)
+        print(f"Finish to delete models!")
