@@ -150,7 +150,7 @@ class CTAN_Trainer:
             """
             Validate Model
             """
-            val_result=Model_Trainer.validate(
+            val_result=CTAN_Trainer.validate(
                 model=model,
                 val_graph_list=val_graph_list,
                 val_loader_list=val_loader_list,
