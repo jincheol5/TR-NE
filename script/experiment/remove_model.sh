@@ -18,7 +18,7 @@ for MODEL in "${MODELS[@]}"; do
                     --model_name "$MODEL" \
                     --seed "$SEED" \
                     --lr "$LR" \
-                    --neural_execution 1 
+                    --neural_execution "$NE" 
             done
         done
     done

@@ -40,7 +40,7 @@ def purge_model_artifacts(
             FROM logged_models AS m
             LEFT JOIN runs AS r ON r.run_uuid = m.source_run_id
             WHERE m.experiment_id = ? AND m.name = 'CTAN'
-              AND m.lifecycle_stage = 'deleted' AND m.source_run_id IS NOT NULL
+            AND m.lifecycle_stage = 'deleted' AND m.source_run_id IS NOT NULL
             """,
             (experiment_id,),
         ).fetchall()
