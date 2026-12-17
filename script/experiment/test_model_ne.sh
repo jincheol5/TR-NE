@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# MODELS=("TGAT" "TGN" "GraphMixer" "CTAN" "BP_MoE")
+# MODELS=("TGAT" "TGN" "GraphMixer" "CTAN" "BP-MoE")
 MODELS=("${MODEL_NAME:-CTAN}")
 SEEDS=(1 2 3)
 LRS=(0.0001 0.0005)

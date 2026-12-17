@@ -21,7 +21,7 @@ learning_rate: 0.0001, 0.0005
 drop_out: 0.1
 
 << 모델별 하이퍼 파라미터 >>
-TGAT 
+TGAT
 - neighbor_sampling: last
 
 TGN
@@ -31,7 +31,7 @@ TGN
 - aggr_fn: last
 - memory_updater: GRU
 
-GraphMixer 
+GraphMixer
 - n_last_event: 50
 - node_ft는 one-hot vec로 처리한다.
 
@@ -42,7 +42,7 @@ CTAN
 """
 
 MODEL_REGISTRY={
-    "BP_MoE":BP_MoE,
+    "BP-MoE":BP_MoE,
     "TGAT":TGAT,
     "TGN":TGN,
     "GraphMixer":GraphMixer,
@@ -50,7 +50,7 @@ MODEL_REGISTRY={
 }
 
 TRAINER_REGISTRY={
-    "BP_MoE":Model_Trainer,
+    "BP-MoE":Model_Trainer,
     "TGAT":Model_Trainer,
     "TGN":TGN_Trainer,
     "GraphMixer":Model_Trainer,
@@ -67,7 +67,7 @@ COMMON_MODEL_CONFIG={
 }
 
 SPECIFIC_MODEL_CONFIG={
-    "BP_MoE":{
+    "BP-MoE":{
         "n_last_event":10,
         "n_spatial":2,
         "n_recent":2,
@@ -88,7 +88,7 @@ SPECIFIC_MODEL_CONFIG={
 
 # 모델 생성자별 허용 파라미터
 MODEL_PARAM={
-    "BP_MoE":(
+    "BP-MoE":(
         "node_dim","edge_dim","time_dim","latent_dim","embed_dim",
         "n_neighbor","n_head","n_last_event","n_spatial","n_recent","top_k","aux_weight"
     ),
@@ -106,7 +106,7 @@ MODEL_PARAM={
     ),
     "GraphMixer":(
         "node_dim","edge_dim","time_dim",
-        "latent_dim","embed_dim", 
+        "latent_dim","embed_dim",
         "n_last_event"
     ),
     "CTAN":(
