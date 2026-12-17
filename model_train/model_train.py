@@ -6,14 +6,14 @@ import torch.nn as nn
 import mlflow
 from tqdm import tqdm
 from torch.utils.data import DataLoader
-from model import TGAT,GraphMixer
+from model import TGAT,GraphMixer,BP_MoE
 from graph import GNN_Graph
 from utils import GraphUtils,TrainUtils,EarlyStopper,MetricUtils
 
 class Model_Trainer:
     @staticmethod
     def train(
-            model:TGAT|GraphMixer,
+            model:TGAT|GraphMixer|BP_MoE,
             train_graph_list:list[nx.Graph],
             train_loader_list:list[DataLoader],
             train_TR_label_list:list[torch.Tensor],
@@ -96,6 +96,9 @@ class Model_Trainer:
                         edge=edge
                     )
 
+                    if isinstance(model,BP_MoE):
+                        model.update_memory(src,dst,event_t,edge)
+
                     ### query_t
                     query_t=event_t.max().expand(dst.size(0))  # [B]
                     query_t=query_t.to(device)
@@ -113,6 +116,8 @@ class Model_Trainer:
                     label_weight=TrainUtils.get_label_weight(label=label)
                     criterion=nn.BCEWithLogitsLoss(weight=label_weight)
                     loss=criterion(pred_logit,label)
+                    if isinstance(model,BP_MoE):
+                        loss=loss+model.aux_loss
 
                     ### Backward
                     optimizer.zero_grad()
@@ -184,7 +189,7 @@ class Model_Trainer:
 
     @staticmethod
     def validate(
-            model:TGAT|GraphMixer,
+            model:TGAT|GraphMixer|BP_MoE,
             val_graph_list:list[nx.Graph],
             val_loader_list:list[DataLoader],
             val_TR_label_list:list[torch.Tensor],
@@ -263,6 +268,9 @@ class Model_Trainer:
                             edge=edge
                         )
 
+                        if isinstance(model,BP_MoE):
+                            model.update_memory(src,dst,event_t,edge)
+
                         ### query_t
                         query_t=event_t.max().expand(dst.size(0))  # [B]
                         query_t=query_t.to(device)
@@ -326,7 +334,7 @@ class Model_Trainer:
 
     @staticmethod
     def test(
-            model:TGAT|GraphMixer,
+            model:TGAT|GraphMixer|BP_MoE,
             test_graph_list:list[nx.Graph],
             test_loader_list:list[DataLoader],
             test_TR_label_list:list[torch.Tensor],
@@ -401,6 +409,9 @@ class Model_Trainer:
                             event_t=event_t,
                             edge=edge
                         )
+
+                        if isinstance(model,BP_MoE):
+                            model.update_memory(src,dst,event_t,edge)
 
                         ### query_t
                         query_t=event_t.max().expand(dst.size(0))  # [B]

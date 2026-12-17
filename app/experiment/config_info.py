@@ -1,4 +1,4 @@
-from model import TGAT,TGN,GraphMixer,CTAN
+from model import TGAT,TGN,GraphMixer,CTAN,BP_MoE
 from model_train import Model_Trainer,TGN_Trainer,CTAN_Trainer
 
 """
@@ -42,6 +42,7 @@ CTAN
 """
 
 MODEL_REGISTRY={
+    "BP_MoE":BP_MoE,
     "TGAT":TGAT,
     "TGN":TGN,
     "GraphMixer":GraphMixer,
@@ -49,6 +50,7 @@ MODEL_REGISTRY={
 }
 
 TRAINER_REGISTRY={
+    "BP_MoE":Model_Trainer,
     "TGAT":Model_Trainer,
     "TGN":TGN_Trainer,
     "GraphMixer":Model_Trainer,
@@ -65,6 +67,13 @@ COMMON_MODEL_CONFIG={
 }
 
 SPECIFIC_MODEL_CONFIG={
+    "BP_MoE":{
+        "n_last_event":10,
+        "n_spatial":2,
+        "n_recent":2,
+        "top_k":3,
+        "aux_weight":0.4
+    },
     "TGAT":{},
     "TGN":{
         "msg_dim":100,
@@ -79,6 +88,10 @@ SPECIFIC_MODEL_CONFIG={
 
 # 모델 생성자별 허용 파라미터
 MODEL_PARAM={
+    "BP_MoE":(
+        "node_dim","edge_dim","time_dim","latent_dim","embed_dim",
+        "n_neighbor","n_head","n_last_event","n_spatial","n_recent","top_k","aux_weight"
+    ),
     "TGAT":(
         "node_dim","edge_dim","time_dim",
         "latent_dim","embed_dim",

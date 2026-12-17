@@ -49,6 +49,7 @@ def main(**kwargs):
             )
             model_ids=MLFlowUtils.search_model_ids(
                 experiment_name=experiment_name,
+                model_name=model_name,
                 run_id=run_ids[0] # 가장 최근 run
             )
             for model_id in model_ids:
@@ -80,6 +81,7 @@ def main(**kwargs):
             )
             model_ids=MLFlowUtils.search_model_ids(
                 experiment_name=experiment_name,
+                model_name=model_name,
                 run_id=run_ids[0] # 가장 최근 run
             )
             MLFlowUtils.remove_model(model_ids=model_ids)

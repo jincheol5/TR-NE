@@ -80,7 +80,8 @@ class MLFlowUtils:
     @staticmethod
     def search_model_ids(
             experiment_name:str,
-            run_id:str|None=None
+            run_id:str|None=None,
+            model_name:str='CTAN'
         ):
         """
         해당 experiment의 model_ids 반환.
@@ -89,7 +90,7 @@ class MLFlowUtils:
         experiment=mlflow.get_experiment_by_name(experiment_name)
         models=mlflow.search_logged_models(
             experiment_ids=[experiment.experiment_id],
-            filter_string=f"name = 'CTAN'",
+            filter_string=f"name = '{model_name}'",
             output_format="list",
         )
 
